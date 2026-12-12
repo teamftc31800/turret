@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Usage: ./setup_repo.sh <folder-with-your-downloaded-files> <github-repo-url>
+# Example: ./setup_repo.sh ~/Downloads https://github.com/YOUR-ORG/ftc-turret.git
+#
+# Requires git and git-lfs (https://git-lfs.com). Create the empty repo on GitHub first.
+set -euo pipefail
+
+SRC="${1:?Pass the folder that holds your downloaded files}"
+REMOTE="${2:?Pass the GitHub repo URL}"
+SRC="$(cd "$SRC" && pwd)"   # make absolute, we change directory below
+DEST="ftc-turret"
+
+git lfs version >/dev/null 2>&1 || { echo "git-lfs is not installed"; exit 1; }
+
+mkdir -p "$DEST"/cad/vendor "$DEST"/cad/onshape "$DEST"/photos
+cd "$DEST"
+git init -b main
+git lfs install --local
+git lfs track "*.step" "*.STEP" "*.stp"
+
+cp_if() { [ -f "$SRC/$1" ] && cp "$SRC/$1" "$2" || echo "skipped (not found): $1"; }
+
+# Vendor files
+cp_if "3208-0004-0001.step"  cad/vendor/3208-0004-0001.step
+cp_if "1201-0043-0002.STEP"  cad/vendor/1201-0043-0002.STEP
+
+# Onshape exports (browser duplicates like ".step-2" are renamed to "_2.step")
+cp_if "2026-09-17-10-27-35-299.step" cad/onshape/2026-09-17-10-27-35-299.step
+cp_if "Assembly_1.step"              cad/onshape/Assembly_1.step
+cp_if "Part_Studio_1.step"           cad/onshape/Part_Studio_1.step
+cp_if "Part_Studio_1.step-2"         cad/onshape/Part_Studio_1_2.step
+cp_if "Part_Studio_1.step-3"         cad/onshape/Part_Studio_1_3.step
+cp_if "Part_Studio_2.step"           cad/onshape/Part_Studio_2.step
+cp_if "Part_Studio_2.step-2"         cad/onshape/Part_Studio_2_2.step
+cp_if "Part_Studio_3.step"           cad/onshape/Part_Studio_3.step
+cp_if "Part_Studio_4.step"           cad/onshape/Part_Studio_4.step
+cp_if "Part_Studio_5.step"           cad/onshape/Part_Studio_5.step
+cp_if "Part_Studio_6.step"           cad/onshape/Part_Studio_6.step
+
+# Launcher module and the script that generates it
+mkdir -p cad/launcher
+cp_if "turret_launcher_module.step" cad/launcher/turret_launcher_module.step
+cp_if "build_module.py"             cad/launcher/build_module.py
+
+# Photos
+cp_if "IMG_1358.jpg" photos/IMG_1358.jpg
+cp_if "IMG_1359.jpg" photos/IMG_1359.jpg
+cp "$SRC"/Screenshot_*.png photos/ 2>/dev/null || true
+
+# README (taken from the same folder as your other downloads)
+cp_if "README.md" README.md
+
+git add .gitattributes .
+git commit -m "Add turret CAD exports, vendor files, and photos"
+git remote add origin "$REMOTE"
+git push -u origin main
